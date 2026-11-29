@@ -1,0 +1,10 @@
+StartBlock 10 391 105 441 133 Start
+Trapezoid 11 401 216 465 244 a, b
+CalcBlock 12 366 322 462 350 sum = a + b
+InverseTrapezoid 13 365 427 433 455 sum
+StopBlock 14 396 534 444 562 Stop
+---
+StartBlock 10 | Trapezoid 11 0
+Trapezoid 11 | CalcBlock 12 0
+CalcBlock 12 | InverseTrapezoid 13 0
+InverseTrapezoid 13 | StopBlock 14 0

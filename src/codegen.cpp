@@ -6,6 +6,7 @@
 #include <cstring>
 #include <fstream>
 #include <queue>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -372,6 +373,43 @@ void BuildBlockFunction()
     emit(indent, "int main()");
     emit(indent, "{");
     indent++;
+
+    // Declare CALC variables that are not already declared by READ blocks.
+    set<string> readVars;
+    set<string> calcVars;
+
+    for (const auto& ptr : Draggable)
+    {
+        Shape* block = ptr.get();
+        string type = block->Type();
+
+        if (type == "Trapezoid")
+        {
+            for (const auto& name : splitVars(block->text))
+                readVars.insert(name);
+        }
+        else if (type == "CalcBlock")
+        {
+            size_t pos = block->text.find('=');
+            if (pos != string::npos)
+            {
+                string name = trim(block->text.substr(0, pos));
+                if (!name.empty())
+                    calcVars.insert(name);
+            }
+        }
+    }
+
+    string declaration = "int ";
+    for (const auto& name : calcVars)
+        if (!readVars.count(name))
+            declaration += name + ", ";
+
+    if (declaration.size() > 4)
+    {
+        declaration.resize(declaration.size() - 2);
+        emit(indent, declaration + ";");
+    }
 
     bool buildOk = true;
     unordered_set<Shape*> stopNone;

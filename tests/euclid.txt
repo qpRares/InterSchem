@@ -1,0 +1,17 @@
+StartBlock 1 510 91 560 119 Start
+Trapezoid 2 430 236 494 264 a, b
+Romb 3 416 380 508 424 b != 0
+CalcBlock 5 340 484 416 512 r = a % b
+CalcBlock 6 303 559 355 587 a = b
+CalcBlock 7 253 647 301 675 b = r
+InverseTrapezoid 8 600 462 648 490 a
+StopBlock 9 509 652 557 680 Stop
+---
+StartBlock 1 | Trapezoid 2 0
+Trapezoid 2 | Romb 3 0
+Romb 3 | CalcBlock 5 1
+CalcBlock 5 | CalcBlock 6 0
+CalcBlock 6 | CalcBlock 7 0
+CalcBlock 7 | Romb 3 0
+Romb 3 | InverseTrapezoid 8 0
+InverseTrapezoid 8 | StopBlock 9 0

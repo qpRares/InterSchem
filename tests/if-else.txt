@@ -1,0 +1,13 @@
+StartBlock 15 399 126 449 154 Start
+Trapezoid 16 373 234 421 262 x
+Romb 17 393 344 477 388 x > 0
+InverseTrapezoid 18 239 441 343 469 "Positive"
+InverseTrapezoid 19 515 456 627 484 "Negative"
+StopBlock 20 415 622 463 650 Stop
+---
+StartBlock 15 | Trapezoid 16 0
+Trapezoid 16 | Romb 17 0
+Romb 17 | InverseTrapezoid 18 1
+Romb 17 | InverseTrapezoid 19 0
+InverseTrapezoid 19 | StopBlock 20 0
+InverseTrapezoid 18 | StopBlock 20 0

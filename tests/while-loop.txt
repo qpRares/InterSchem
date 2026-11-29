@@ -1,0 +1,15 @@
+StartBlock 21 384 82 434 110 Start
+StopBlock 22 388 649 436 677 Stop
+Trapezoid 23 428 186 476 214 n
+CalcBlock 24 326 237 374 265 i = 1
+Romb 25 369 356 461 400 i <= n
+InverseTrapezoid 26 342 442 386 470 i
+CalcBlock 27 297 513 365 541 i = i + 1
+---
+Trapezoid 23 | CalcBlock 24 0
+StartBlock 21 | Trapezoid 23 0
+Romb 25 | InverseTrapezoid 26 1
+InverseTrapezoid 26 | CalcBlock 27 0
+CalcBlock 27 | Romb 25 0
+CalcBlock 24 | Romb 25 0
+Romb 25 | StopBlock 22 0
