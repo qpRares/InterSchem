@@ -727,8 +727,7 @@ void Create(const string& s)
         A->SetID(id);
         Draggable.push_back(std::move(A));
     }
-    if(id>=currentID)
-        currentID = id + 1;
+    currentID = max(currentID, id);
 }
 
 void CreateLink(const string& s)
@@ -761,6 +760,11 @@ void CreateLink(const string& s)
 }
 void Load()
 {
+    if (!fin.is_open())
+    {
+        cerr << "Error: cannot open diagram file.\n";
+        return;
+    }
     Links.clear();
 
     dragged = nullptr;
@@ -774,6 +778,7 @@ void Load()
     inputVars.clear();
     inputTargetVar.clear();
 
+    currentID = 0;
     Draggable.clear();
     fin.clear();
     fin.seekg(0, ios::beg);
@@ -921,7 +926,7 @@ bool Validate()
     unordered_map<Shape*,bool> Vis;
     for(auto it = Draggable.begin(); it!=Draggable.end(); it++)
     {
-        //Blocurile trebuie sa aiba text
+
         if((*it)->text.empty())
             return 0;
 
@@ -936,127 +941,206 @@ bool Validate()
     }
     for(auto it = Links.begin(); it!=Links.end(); it++)
         Vis[it->to] = 1;
-    //In toate blocurile intra ceva mai putin in start
+
     for(auto it : Vis)
         if(it.second==0)
             return 0;
-    //Nu am bloc de start sau stop
+
     if(StopNr==0 || StartNr ==0)
         return 0;
-    //Am mai multe start stop blocuri
+
     if(StopNr>1 || StartNr >1)
         return 0;
+
+    for (const auto& ptr : Draggable)
+    {
+        Shape* s = ptr.get();
+        string type = s->Type();
+
+        bool port0 = false;
+        bool port1 = false;
+
+        for (const auto& l : Links)
+        {
+            if (l.from != s)
+                continue;
+
+            if (l.Port == 0) port0 = true;
+            if (l.Port == 1) port1 = true;
+        }
+
+        if (type == "StopBlock")
+        {
+            if (port0 || port1)
+                return false;
+
+            continue;
+        }
+
+        if (!port0)
+            return false;
+
+        if (type == "Romb" && !port1)
+            return false;
+    }
+
     return 1;
 }
 
-vector<string> tokenize(const string& s)
+class ExpressionParser
 {
-    vector<string> tokens;
-    string cur;
+    const string& s;
+    const unordered_map<string, int>& vars;
+    size_t pos = 0;
 
-    for (char c : s)
+    void skipSpaces()
     {
-        if (isspace(c))
-            continue;
-
-        if (isdigit(c))
-        {
-            cur.clear();
-            cur += c;
-            tokens.push_back(cur);
-        }
-        else if (isalpha(c))
-        {
-            cur.clear();
-            cur += c;
-            tokens.push_back(cur);
-        }
-        else
-        {
-            string op(1, c);
-            tokens.push_back(op);
-        }
-    }
-    return tokens;
-}
-int ToInt(const string& tok)
-{
-    int nr=0;
-    for(int i=0; i<tok.size(); i++)
-        nr=nr*10 + (tok[i] - '0');
-    return nr;
-}
-int getValue(const string& tok, unordered_map<string,int>& Var)
-{
-    if (isdigit(tok[0]))
-        return ToInt(tok);
-
-    return Var[tok];
-}
-
-void evalMulDiv(vector<string>& t, unordered_map<string,int>& Var)
-{
-    for (int i = 0; i < (int)t.size(); i++)
-    {
-        if (t[i] == "*" || t[i] == "/" || t[i] == "%")
-        {
-            int a = getValue(t[i-1], Var);
-            int b = getValue(t[i+1], Var);
-
-            int res;
-            if (t[i] == "*") res = a * b;
-            else if (t[i] == "/") res = a / b;
-            else                  res = a % b;
-
-            t[i-1] = std::to_string(res);
-            t.erase(t.begin() + i, t.begin() + i + 2);
-            i--;
-        }
-    }
-}
-int evalAddSub(vector<string>& t, unordered_map<string,int>& Var)
-{
-    int res = getValue(t[0], Var);
-
-    for (int i = 1; i < (int)t.size(); i += 2)
-    {
-        int val = getValue(t[i+1], Var);
-
-        if (t[i] == "+") res += val;
-        else res -= val;
-    }
-    return res;
-}
-
-
-int evalExpression(const string& expr, unordered_map<string,int>& Var)
-{
-    vector<string> tokens;
-    string cur;
-
-    for (int i = 0; i < (int)expr.size(); i++)
-    {
-        char c = expr[i];
-
-        if (isspace(c))
-            continue;
-
-        if (isdigit(c) || isalpha(c))
-        {
-            cur.clear();
-            while (i < (int)expr.size() && (isdigit(expr[i]) || isalpha(expr[i])))
-                cur += expr[i++];
-            i--;
-            tokens.push_back(cur);
-        }
-        else
-        {
-            tokens.push_back(string(1, c));
-        }
+        while (pos < s.size() && isspace(static_cast<unsigned char>(s[pos])))
+            ++pos;
     }
 
-    evalMulDiv(tokens, Var);
-    return evalAddSub(tokens, Var);
+    static int checked(long long value)
+    {
+        if (value < INT_MIN || value > INT_MAX)
+            throw runtime_error("Integer overflow.");
+
+        return static_cast<int>(value);
+    }
+
+    long long factor()
+    {
+        skipSpaces();
+
+        if (pos == s.size())
+            throw runtime_error("Missing operand.");
+
+        if (s[pos] == '+' || s[pos] == '-')
+        {
+            char sign = s[pos++];
+            long long value = factor();
+
+            return checked(sign == '-' ? -value : value);
+        }
+
+        if (s[pos] == '(')
+        {
+            ++pos;
+            long long value = expression();
+
+            skipSpaces();
+
+            if (pos == s.size() || s[pos] != ')')
+                throw runtime_error("Missing closing parenthesis.");
+
+            ++pos;
+            return value;
+        }
+
+        if (isdigit(static_cast<unsigned char>(s[pos])))
+        {
+            long long value = 0;
+
+            while (pos < s.size() &&
+                   isdigit(static_cast<unsigned char>(s[pos])))
+            {
+                int digit = s[pos++] - '0';
+                value = value * 10 + digit;
+
+                if (value > static_cast<long long>(INT_MAX) + 1)
+                    throw runtime_error("Integer overflow.");
+            }
+
+            return value;
+        }
+
+        if (isalpha(static_cast<unsigned char>(s[pos])) ||
+            s[pos] == '_')
+        {
+            size_t begin = pos++;
+
+            while (pos < s.size() && (isalnum(static_cast<unsigned char>(s[pos])) || s[pos] == '_'))
+                ++pos;
+
+            string name = s.substr(begin, pos - begin);
+
+            auto it = vars.find(name);
+
+            if (it == vars.end())
+                throw runtime_error("Undefined variable: " + name);
+
+            return it->second;
+        }
+
+        throw runtime_error("Invalid character in expression.");
+    }
+
+    long long term()
+    {
+        long long value = factor();
+
+        while (true)
+        {
+            skipSpaces();
+
+            if (pos == s.size() || (s[pos] != '*' && s[pos] != '/' && s[pos] != '%'))
+                break;
+
+            char op = s[pos++];
+            long long right = factor();
+
+            if ((op == '/' || op == '%') && right == 0)
+                throw runtime_error("Division by zero.");
+
+            if (op == '*')
+                value = checked(value * right);
+            else if (op == '/')
+                value = checked(value / right);
+            else
+                value = checked(value % right);
+        }
+
+        return value;
+    }
+
+    long long expression()
+    {
+        long long value = term();
+
+        while (true)
+        {
+            skipSpaces();
+
+            if (pos == s.size() || (s[pos] != '+' && s[pos] != '-'))
+                break;
+
+            char op = s[pos++];
+            long long right = term();
+
+            value = checked(op == '+' ? value + right : value - right);
+        }
+
+        return value;
+    }
+
+public:
+    ExpressionParser(const string& expr, const unordered_map<string, int>& values) : s(expr), vars(values) {}
+
+    int evaluate()
+    {
+        int result = checked(expression());
+
+        skipSpaces();
+
+        if (pos != s.size())
+            throw runtime_error("Unexpected token in expression.");
+
+        return result;
+    }
+};
+
+int evalExpression(const string& expr, const unordered_map<string, int>& vars)
+{
+    return ExpressionParser(expr, vars).evaluate();
 }
 
 void consoleAddLine(const string& msg)
@@ -1107,139 +1191,174 @@ Shape* nextNodeFrom(Shape* node, int port)
     return nullptr;
 }
 
+
 void runUntilPause()
 {
     while (isRunning && execNode && strcmp(execNode->Type(), "StopBlock") != 0 && execSteps < MAX_EXEC_STEPS)
     {
-        execSteps++;
-        if (strcmp(execNode->Type(), "Trapezoid") == 0)
+        try
         {
-            if (inputVars.empty())
+            execSteps++;
+
+            // READ
+            if (strcmp(execNode->Type(), "Trapezoid") == 0)
             {
-                inputVars = splitVars(execNode->text);
-                inputIndex = 0;
-            }
-
-            if (inputIndex < (int)inputVars.size())
-            {
-                waitingInput = true;
-                inputTargetVar = inputVars[inputIndex];
-                consoleSetPrompt("Insert value for: " + inputTargetVar);
-                uiMode = UIMode::Console;
-                return;
-            }
-
-            inputVars.clear();
-        }
-        else if (strcmp(execNode->Type(), "InverseTrapezoid") == 0)
-        {
-            const string& s = execNode->text;
-
-            if (!s.empty() && s.front() == '"')
-            {
-                if (s.size() >= 2 && s.back() == '"')
-                    consoleAddLine(s.substr(1, s.size() - 2));
-                else
-                    consoleAddLine(s);
-            }
-            else
-            {
-                auto vars = splitVars(s);
-
-                for (const auto& v : vars)
-                    consoleAddLine(v + " = " + std::to_string(Var[v]));
-            }
-        }
-
-        else if (strcmp(execNode->Type(), "CalcBlock") == 0)
-        {
-            const string& s = execNode->text;
-
-            size_t pos = s.find('=');
-
-            if (pos == string::npos)
-            {
-                isRunning = false;
-                consoleAddLine("Error: assignment operator missing.");
-                consoleSetPrompt("Execution stopped. Press Enter to exit.");
-                return;
-            }
-
-            string VarName = trim(s.substr(0, pos));
-            string Expression = trim(s.substr(pos + 1));
-
-            if (VarName.empty() || Expression.empty())
-            {
-                isRunning = false;
-                consoleAddLine("Error: invalid assignment.");
-                consoleSetPrompt("Execution stopped. Press Enter to exit.");
-                return;
-            }
-
-            Var[VarName] = evalExpression(Expression, Var);
-        }
-
-        else if (strcmp(execNode->Type(), "Romb") == 0)
-        {
-            const string& s = execNode->text;
-
-            const vector<string> ops = {"==", "!=", "<=", ">=", "<", ">"};
-
-            size_t pos = string::npos;
-            string oper;
-
-            for (const auto& op : ops)
-            {
-                pos = s.find(op);
-
-                if (pos != string::npos)
+                if (inputVars.empty())
                 {
-                    oper = op;
-                    break;
+                    inputVars = splitVars(execNode->text);
+                    inputIndex = 0;
+                }
+
+                if (inputIndex < (int)inputVars.size())
+                {
+                    waitingInput = true;
+                    inputTargetVar = inputVars[inputIndex];
+
+                    consoleSetPrompt("Insert value for: " + inputTargetVar);
+
+                    uiMode = UIMode::Console;
+                    return;
+                }
+
+                inputVars.clear();
+            }
+
+            // WRITE
+            else if (strcmp(execNode->Type(), "InverseTrapezoid") == 0)
+            {
+                const string& s = execNode->text;
+
+                if (!s.empty() && s.front() == '"')
+                {
+                    if (s.size() >= 2 && s.back() == '"')
+                        consoleAddLine(s.substr(1, s.size() - 2));
+                    else
+                        consoleAddLine(s);
+                }
+                else
+                {
+                    auto vars = splitVars(s);
+
+                    for (const auto& v : vars)
+                    {
+                        consoleAddLine(v + " = " + std::to_string(Var[v]));
+                    }
                 }
             }
 
-            if (oper.empty())
+            // CALC
+            else if (strcmp(execNode->Type(), "CalcBlock") == 0)
             {
-                isRunning = false;
-                consoleAddLine("Error: comparison operator missing.");
-                consoleSetPrompt("Execution stopped. Press Enter to exit.");
-                return;
+                const string& s = execNode->text;
+
+                size_t pos = s.find('=');
+
+                if (pos == string::npos)
+                {
+                    isRunning = false;
+                    consoleAddLine("Error: assignment operator missing.");
+                    consoleSetPrompt("Execution stopped. Press Enter to exit.");
+                    return;
+                }
+
+                string VarName = trim(s.substr(0, pos));
+                string Expression = trim(s.substr(pos + 1));
+
+                if (VarName.empty() || Expression.empty())
+                {
+                    isRunning = false;
+                    consoleAddLine("Error: invalid assignment.");
+                    consoleSetPrompt("Execution stopped. Press Enter to exit.");
+                    return;
+                }
+
+                Var[VarName] = evalExpression(Expression, Var);
             }
 
-            string leftExpr = trim(s.substr(0, pos));
-            string rightExpr = trim(s.substr(pos + oper.size()));
-
-            if (leftExpr.empty() || rightExpr.empty())
+            // IF / WHILE
+            else if (strcmp(execNode->Type(), "Romb") == 0)
             {
-                isRunning = false;
-                consoleAddLine("Error: invalid comparison.");
-                consoleSetPrompt("Execution stopped. Press Enter to exit.");
-                return;
+                const string& s = execNode->text;
+
+                const vector<string> ops = { "==", "!=", "<=", ">=", "<", ">" };
+
+                size_t pos = string::npos;
+                string oper;
+
+                for (const auto& op : ops)
+                {
+                    pos = s.find(op);
+
+                    if (pos != string::npos)
+                    {
+                        oper = op;
+                        break;
+                    }
+                }
+
+                if (oper.empty())
+                {
+                    isRunning = false;
+                    consoleAddLine("Error: comparison operator missing.");
+                    consoleSetPrompt("Execution stopped. Press Enter to exit.");
+                    return;
+                }
+
+                string leftExpr = trim(s.substr(0, pos));
+                string rightExpr = trim(s.substr(pos + oper.size()));
+
+                if (leftExpr.empty() || rightExpr.empty())
+                {
+                    isRunning = false;
+                    consoleAddLine("Error: invalid comparison.");
+                    consoleSetPrompt("Execution stopped. Press Enter to exit.");
+                    return;
+                }
+
+                int L = evalExpression(leftExpr, Var);
+                int R = evalExpression(rightExpr, Var);
+
+                bool result = false;
+
+                if (oper == "==") result = (L == R);
+                else if (oper == "!=") result = (L != R);
+                else if (oper == "<") result = (L < R);
+                else if (oper == "<=") result = (L <= R);
+                else if (oper == ">") result = (L > R);
+                else if (oper == ">=") result = (L >= R);
+
+                execPort = result ? 1 : 0;
             }
 
-            int L = evalExpression(leftExpr, Var);
-            int R = evalExpression(rightExpr, Var);
+            // Move to next block
+            Shape* nxt = nextNodeFrom(execNode, execPort);
 
-            bool result = false;
-            if (oper == "==") result = (L == R);
-            else if (oper == "!=") result = (L != R);
-            else if (oper == "<")  result = (L < R);
-            else if (oper == "<=") result = (L <= R);
-            else if (oper == ">")  result = (L > R);
-            else if (oper == ">=") result = (L >= R);
-
-            execPort = result ? 1 : 0;
+            execNode = nxt;
+            execPort = 0;
         }
-        Shape* nxt = nextNodeFrom(execNode, execPort);
+        catch (const exception& e)
+        {
+            isRunning = false;
+            waitingInput = false;
 
-        execNode = nxt;
-        execPort = 0;
+            inputVars.clear();
+            inputTargetVar.clear();
+            execNode = nullptr;
+
+            consoleAddLine(string("Error: ") + e.what());
+            consoleSetPrompt("Execution stopped. Press Enter to exit.");
+
+            uiMode = UIMode::Console;
+            return;
+        }
     }
+
+    // Execution finished
     if (isRunning)
     {
         isRunning = false;
         waitingInput = false;
+
         inputVars.clear();
         inputTargetVar.clear();
 
@@ -1256,6 +1375,7 @@ void runUntilPause()
         uiMode = UIMode::Console;
     }
 }
+
 void Run()
 {
     if (Validate() != 1)
@@ -2037,18 +2157,40 @@ int main()
                     {
                         if (waitingInput)
                         {
-                            int val = atoi(text.c_str());
-                            Var[inputTargetVar] = val;
+                            string input = trim(text);
+                            size_t processed = 0;
+                            int val = 0;
+                            bool valid = false;
 
-                            consoleAddLine(inputTargetVar + " = " + std::to_string(val));
+                            try
+                            {
+                                val = stoi(input, &processed);
+                                valid = (processed == input.size());
+                            }
+                            catch (const exception&)
+                            {
+                                valid = false;
+                            }
 
-                            waitingInput = false;
-                            inputTargetVar.clear();
-                            inputIndex++;
+                            if (!valid)
+                            {
+                                consoleAddLine("Invalid integer. Please try again.");
+                                consoleSetPrompt("Insert value for: " + inputTargetVar);
+                            }
+                            else
+                            {
+                                Var[inputTargetVar] = val;
 
-                            text.clear();
+                                consoleAddLine(
+                                    inputTargetVar + " = " + to_string(val)
+                                );
 
-                            runUntilPause();
+                                waitingInput = false;
+                                inputTargetVar.clear();
+                                inputIndex++;
+
+                                runUntilPause();
+                            }
                         }
                         else
                         {
