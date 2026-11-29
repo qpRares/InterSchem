@@ -464,7 +464,7 @@ public:
     }
 };
 
-vector<Shape*> Draggable;
+vector<unique_ptr<Shape>> Draggable;
 vector<Dreptunghi> Menu;
 vector<Dreptunghi> Buttons;
 vector<Link> Links;
@@ -473,6 +473,21 @@ Shape* dragged = nullptr;
 Shape* editing = nullptr;
 Shape* hovered = nullptr;
 Shape* linkStart = nullptr;
+
+vector<string> consoleLines;
+int consoleScroll = 0;
+int codeScroll = 0;
+
+string consolePrompt;
+bool waitingInput = false;
+string inputTargetVar;
+vector<string> inputVars;
+int inputIndex = 0;
+
+Shape* execNode = nullptr;
+int execPort = 0;
+bool isRunning = false;
+
 
 bool SegmentIntersectsRect(int x1, int y1, int x2, int y2, Shape* s)
 {
@@ -492,18 +507,21 @@ bool SegmentIntersectsRect(int x1, int y1, int x2, int y2, Shape* s)
     return false;
 }
 
-bool SegmentClear(int x1, int y1, int x2, int y2,vector<Shape*>& shapes,Shape* ignoreA, Shape* ignoreB)
+bool SegmentClear(int x1, int y1, int x2, int y2, const vector<unique_ptr<Shape>>& shapes,Shape* ignoreA, Shape* ignoreB)
 {
-    for (auto s : shapes)
+    for (const auto& ptr : shapes)
     {
+        Shape* s = ptr.get();
+
         if (s == ignoreA || s == ignoreB) continue;
+
         if (SegmentIntersectsRect(x1, y1, x2, y2, s))
             return false;
     }
     return true;
 }
 
-vector<Point> RouteManhattan(Point A, Point B,vector<Shape*>& shapes,Shape* from, Shape* to)
+vector<Point> RouteManhattan(Point A, Point B, const vector<unique_ptr<Shape>>& shapes,Shape* from, Shape* to)
 {
     vector<Point> path;
     path.push_back(A);
@@ -542,7 +560,7 @@ vector<Point> RouteManhattan(Point A, Point B,vector<Shape*>& shapes,Shape* from
     return path;
 }
 
-void DrawManhattanLink(Link& l, vector<Shape*>& shapes,bool highlighted)
+void DrawManhattanLink(Link& l, const vector<unique_ptr<Shape>>& shapes,bool highlighted)
 {
     setcolor(highlighted ? YELLOW : WHITE);
     Point A = l.from->ExitPoint(l.Port);
@@ -576,52 +594,52 @@ void DrawManhattanLink(Link& l, vector<Shape*>& shapes,bool highlighted)
 
 void StartBlockFunction()
 {
-    Shape* Q = new StartBlock(250,250,350,350,"Start");
+    auto Q = make_unique<StartBlock>(250,250,350,350,"Start");
     Q->iseditable = false;
     Q->id = ++currentID;
     Q->FitText();
-    Draggable.push_back(Q);
+    Draggable.push_back(std::move(Q));
 
 }
 void StopBlockFunction()
 {
-    Shape* Q = new StopBlock(250,250,350,350,"Stop");
+    auto Q = make_unique<StopBlock>(250,250,350,350,"Stop");
     Q->iseditable = false;
     Q->id = ++currentID;
     Q->FitText();
-    Draggable.push_back(Q);
+    Draggable.push_back(std::move(Q));
 }
 void ReadBlockFunction()
 {
-    Shape* Q = new Trapezoid(250,250,300,300,"");
+    auto Q = make_unique<Trapezoid>(250,250,300,300,"");
     Q->iseditable = true;
     Q->id = ++currentID;
     Q->FitText();
-    Draggable.push_back(Q);
+    Draggable.push_back(std::move(Q));
 }
 void WriteBlockFunction()
 {
-    Shape* Q = new InverseTrapezoid(250,250,300,300,"");
+    auto Q = make_unique<InverseTrapezoid>(250,250,300,300,"");
     Q->iseditable = true;
     Q->id = ++currentID;
     Q->FitText();
-    Draggable.push_back(Q);
+    Draggable.push_back(std::move(Q));
 }
 void IfBlockFunction()
 {
-    Shape* Q = new Romb(250,250,300,300,"");
+    auto Q = make_unique<Romb>(250,250,300,300,"");
     Q->iseditable = true;
     Q->id = ++currentID;
     Q->FitText();
-    Draggable.push_back(Q);
+    Draggable.push_back(std::move(Q));
 }
 void CalcBlockFunction()
 {
-    Shape* Q = new CalcBlock(250,250,350,300,"");
+    auto Q = make_unique<CalcBlock>(250,250,350,300,"");
     Q->iseditable = true;
     Q->id = ++currentID;
     Q->FitText();
-    Draggable.push_back(Q);
+    Draggable.push_back(std::move(Q));
 }
 void File()
 {
@@ -644,7 +662,11 @@ void Save()
     strcat(NewFile,".txt");
     fout.close();
     fout.open(NewFile);
-    for (auto* s : Draggable) fout<<*s;
+    for (const auto& ptr : Draggable)
+    {
+        Shape* s = ptr.get();
+        fout<<*s;
+    }
     fout<<"---\n";
     for(auto &l : Links) fout<<l;
     fout.close();
@@ -688,45 +710,45 @@ void Create(char *s)
 
     if(!strcmp(type,"StartBlock"))
     {
-        Shape* A = new StartBlock(x1,y1,x2,y2,text);
+        auto A = make_unique<StartBlock>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
-        Draggable.push_back(A);
+        Draggable.push_back(std::move(A));
     }
     else if(!strcmp(type,"Trapezoid"))
     {
-        Shape* A = new Trapezoid(x1,y1,x2,y2,text);
+        auto A = make_unique<Trapezoid>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
-        Draggable.push_back(A);
+        Draggable.push_back(std::move(A));
     }
     else if(!strcmp(type,"InverseTrapezoid"))
     {
-        Shape* A = new InverseTrapezoid(x1,y1,x2,y2,text);
+        auto A = make_unique<InverseTrapezoid>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
-        Draggable.push_back(A);
+        Draggable.push_back(std::move(A));
     }
     else if(!strcmp(type,"Romb"))
     {
-        Shape* A = new Romb(x1,y1,x2,y2,text);
+        auto A = make_unique<Romb>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
-        Draggable.push_back(A);
+        Draggable.push_back(std::move(A));
     }
     else if(!strcmp(type,"CalcBlock"))
     {
-        Shape* A = new CalcBlock(x1,y1,x2,y2,text);
+        auto A = make_unique<CalcBlock>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
-        Draggable.push_back(A);
+        Draggable.push_back(std::move(A));
     }
     else if(!strcmp(type,"StopBlock"))
     {
-        Shape* A = new StopBlock(x1,y1,x2,y2,text);
+        auto A = make_unique<StopBlock>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
-        Draggable.push_back(A);
+        Draggable.push_back(std::move(A));
     }
     if(id>=currentID)
         currentID = id + 1;
@@ -747,8 +769,9 @@ void CreateLink(char *s)
     Shape *From = nullptr;
     Shape *To = nullptr;
 
-    for (auto *sh : Draggable)
+    for (const auto& ptr : Draggable)
     {
+        Shape* sh = ptr.get();
         if (sh->id == fromId) From = sh;
         if (sh->id == toId)   To   = sh;
     }
@@ -762,10 +785,20 @@ void CreateLink(char *s)
 }
 void Load()
 {
-    for (auto* s : Draggable)
-        delete s;
-    Draggable.clear();
     Links.clear();
+
+    dragged = nullptr;
+    editing = nullptr;
+    hovered = nullptr;
+    linkStart = nullptr;
+    execNode = nullptr;
+
+    isRunning = false;
+    waitingInput = false;
+    inputVars.clear();
+    inputTargetVar.clear();
+
+    Draggable.clear();
     string s;
     while(getline(fin,s))
     {
@@ -1034,11 +1067,11 @@ bool Validate()
         if(strlen((*it)->text)==0)
             return 0;
 
-        Vis[*it] = 0;
+        Vis[it->get()] = 0;
         if(strcmp((*it)->Type(),"StartBlock")==0)
         {
             StartNr++;
-            Vis[*it] = 1;
+            Vis[it->get()] = 1;
         }
         else if(strcmp((*it)->Type(),"StopBlock")==0)
             StopNr++;
@@ -1168,20 +1201,6 @@ int evalExpression(const string& expr, unordered_map<string,int>& Var)
     return evalAddSub(tokens, Var);
 }
 
-vector<string> consoleLines;
-int consoleScroll = 0;
-int codeScroll = 0;
-
-string consolePrompt;
-bool waitingInput = false;
-string inputTargetVar;
-vector<string> inputVars;
-int inputIndex = 0;
-
-Shape* execNode = nullptr;
-int execPort = 0;
-bool isRunning = false;
-
 void consoleAddLine(const string& msg)
 {
     consoleLines.push_back(msg);
@@ -1212,9 +1231,13 @@ vector<string> splitVars(const char* txt)
 
 Shape* findStartNode()
 {
-    for (auto* s : Draggable)
+    for (const auto& ptr : Draggable)
+    {
+        Shape* s = ptr.get();
+
         if (strcmp(s->Type(), "StartBlock") == 0)
             return s;
+    }
     return nullptr;
 }
 
@@ -1409,9 +1432,13 @@ Shape* nextBuildNode(Shape* from, int port)
 
 Shape* findStopNode()
 {
-    for (auto* s : Draggable)
+    for (const auto& ptr : Draggable)
+    {
+        Shape* s = ptr.get();
+
         if (strcmp(s->Type(), "StopBlock") == 0)
             return s;
+    }
     return nullptr;
 }
 
@@ -1820,7 +1847,7 @@ vector<string> wrapLine(const string& line, int maxWidth)
     return out;
 }
 
-void Redraw(int& page,bool MenuToggle,vector<Dreptunghi>& Menu,vector<Dreptunghi>& Buttons,vector<Shape*>& Draggable,vector<Link>& Links,bool editingText,char* overlayText)
+void Redraw(int& page,bool MenuToggle,vector<Dreptunghi>& Menu,vector<Dreptunghi>& Buttons, const vector<unique_ptr<Shape>>& Draggable,vector<Link>& Links,bool editingText,char* overlayText)
 {
     setactivepage(page);
     cleardevice();
@@ -1831,7 +1858,11 @@ void Redraw(int& page,bool MenuToggle,vector<Dreptunghi>& Menu,vector<Dreptunghi
     if (MenuToggle)
         for (auto& m : Menu) m.Draw();
     for (auto& b : Buttons) b.Draw();
-    for (auto* s : Draggable) s->Draw(s == editing || s == linkStart || (linkStart && s == hovered) );
+    for (const auto& ptr : Draggable)
+    {
+        Shape* s = ptr.get();
+        s->Draw(s == editing || s == linkStart || (linkStart && s == hovered) );
+    }
     for(auto &l : Links)
     {
         bool highlight = (l.from == editing);
@@ -2025,7 +2056,7 @@ int main()
         {
             if (Draggable[i]->Inside(mx, my))
             {
-                hovered = Draggable[i];
+                hovered = Draggable[i].get();
                 break;
             }
         }
@@ -2070,19 +2101,37 @@ int main()
         }
         if (hovered && eDown && !eWasDown && uiMode != UIMode::EditBlockText)
         {
-            auto it = find(Draggable.begin(), Draggable.end(), hovered);
+            Shape* victim = hovered;
 
-            for (int i = Links.size() - 1; i >= 0; i--)
-                if (Links[i].from == hovered || Links[i].to == hovered)
-                    Links.erase(Links.begin() + i);
+            auto it = find_if(Draggable.begin(), Draggable.end(), [victim](const unique_ptr<Shape>& ptr)
+            {
+                return ptr.get() == victim;
+            });
 
             if (it != Draggable.end())
             {
-                delete *it;
+                Links.erase(remove_if(Links.begin(), Links.end(), [victim](const Link& l)
+                {
+                    return l.from == victim || l.to == victim;
+                }), Links.end());
+
+                if (editing == victim) editing = nullptr;
+                if (linkStart == victim) linkStart = nullptr;
+
+                if (execNode == victim)
+                {
+                    execNode = nullptr;
+                    isRunning = false;
+                    waitingInput = false;
+                    inputVars.clear();
+                    inputTargetVar.clear();
+                }
+
+                dragged = nullptr;
+                hovered = nullptr;
+
                 Draggable.erase(it);
             }
-            hovered = nullptr;
-            dragged = nullptr;
 
             Redraw(page, MenuToggle, Menu, Buttons, Draggable, Links, false, nullptr);
         }
@@ -2188,7 +2237,7 @@ int main()
             {
                 if (Draggable[i]->Inside(mx, my) && strcmp(Draggable[i]->Type(),"Romb") != 0)
                 {
-                    clicked = Draggable[i];
+                    clicked = Draggable[i].get();
                     port = 0;
                     break;
                 }
@@ -2196,13 +2245,13 @@ int main()
                 {
                     if(Draggable[i]->LeftHit(mx,my))
                     {
-                        clicked = Draggable[i];
+                        clicked = Draggable[i].get();
                         port = 1;
                         break;
                     }
                     if(Draggable[i]->RightHit(mx,my))
                     {
-                        clicked = Draggable[i];
+                        clicked = Draggable[i].get();
                         port = 0;
                         break;
                     }
@@ -2254,7 +2303,7 @@ int main()
             {
                 if (Draggable[i]->Inside(mx, my))
                 {
-                    dragged = Draggable[i];
+                    dragged = Draggable[i].get();
                     lastx = mx;
                     lasty = my;
                     break;
@@ -2303,7 +2352,7 @@ int main()
             {
                 if (Draggable[i]->Inside(mx, my) && Draggable[i]->iseditable)
                 {
-                    editing = Draggable[i];
+                    editing = Draggable[i].get();
                     break;
                 }
             }
