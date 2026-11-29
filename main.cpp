@@ -522,76 +522,290 @@ bool SegmentClear(int x1, int y1, int x2, int y2, const vector<unique_ptr<Shape>
     return true;
 }
 
-vector<Point> RouteManhattan(Point A, Point B, const vector<unique_ptr<Shape>>& shapes,Shape* from, Shape* to)
+
+vector<Point> RouteDijkstra(Point A, Point B, const vector<unique_ptr<Shape>>& shapes, Shape* from,Shape* to, int exitPort)
 {
+    const int STUB = 24;
+    const int GAP = 12;
+    const int TURN_COST = 16;
+
+    const int MIN_X = 8;
+    const int MAX_X = splitX - 8;
+    const int MIN_Y = 40;
+    const int MAX_Y = height - 8;
+
+    // First, exit the source block.
+    Point S = A;
+
+    if (strcmp(from->Type(), "Romb") == 0)
+        S.x += (exitPort == 1 ? -STUB : STUB);
+    else
+        S.y += STUB;
+
+    // Always approach the destination from above.
+    Point T = {B.x, B.y - STUB};
+
+    auto inBounds = [&](Point p)
+    {
+        return p.x >= MIN_X && p.x <= MAX_X &&
+               p.y >= MIN_Y && p.y <= MAX_Y;
+    };
+
+    if (!inBounds(S) || !inBounds(T))
+        return {};
+
+    // Check the connector segments.
+    if (!SegmentClear(A.x, A.y, S.x, S.y, shapes, from, nullptr))
+        return {};
+
+    if (!SegmentClear(T.x, T.y, B.x, B.y, shapes, nullptr, to))
+        return {};
+
+    // Build compressed X/Y coordinates.
+    vector<int> xs = {MIN_X, MAX_X, S.x, T.x};
+    vector<int> ys = {MIN_Y, MAX_Y, S.y, T.y};
+
+    for (const auto& ptr : shapes)
+    {
+        const Shape* q = ptr.get();
+
+        xs.push_back(q->x1 - GAP);
+        xs.push_back(q->x2 + GAP);
+
+        ys.push_back(q->y1 - GAP);
+        ys.push_back(q->y2 + GAP);
+    }
+
+    auto normalize = [](vector<int>& v, int lo, int hi)
+    {
+        v.erase(
+            remove_if(v.begin(), v.end(),
+                [&](int a) { return a < lo || a > hi; }),
+            v.end()
+        );
+
+        sort(v.begin(), v.end());
+        v.erase(unique(v.begin(), v.end()), v.end());
+    };
+
+    normalize(xs, MIN_X, MAX_X);
+    normalize(ys, MIN_Y, MAX_Y);
+
+    const int nx = (int)xs.size();
+    const int ny = (int)ys.size();
+
+    auto index = [&](int x, int y)
+    {
+        return y * nx + x;
+    };
+
+    int startX = lower_bound(xs.begin(), xs.end(), S.x) - xs.begin();
+    int startY = lower_bound(ys.begin(), ys.end(), S.y) - ys.begin();
+
+    int endX = lower_bound(xs.begin(), xs.end(), T.x) - xs.begin();
+    int endY = lower_bound(ys.begin(), ys.end(), T.y) - ys.begin();
+
+    int start = index(startX, startY);
+    int goal = index(endX, endY);
+
+    // Determine which nodes are outside all blocks.
+    vector<char> freeNode(nx * ny, false);
+
+    for (int y = 0; y < ny; ++y)
+    {
+        for (int x = 0; x < nx; ++x)
+        {
+            freeNode[index(x, y)] = SegmentClear(
+                xs[x], ys[y], xs[x], ys[y],
+                shapes, nullptr, nullptr
+            );
+        }
+    }
+
+    if (!freeNode[start] || !freeNode[goal])
+        return {};
+
+    // Dijkstra: state = node + incoming direction.
+    const long long INF = LLONG_MAX / 4;
+
+    vector<long long> dist(nx * ny * 5, INF);
+    vector<int> previous(nx * ny * 5, -1);
+
+    priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<pair<long long, int>>> pq;
+
+    int startState = start * 5 + 4;
+
+    dist[startState] = 0;
+    pq.push({0, startState});
+
+    const int dx[4] = {-1, 1, 0, 0};
+    const int dy[4] = {0, 0, -1, 1};
+
+    while (!pq.empty())
+    {
+        pair<long long, int> current = pq.top();
+        pq.pop();
+
+        long long cost = current.first;
+        int state = current.second;
+
+        if (cost != dist[state])
+            continue;
+
+        int node = state / 5;
+        int previousDirection = state % 5;
+
+        if (node == goal)
+            break;
+
+        int x = node % nx;
+        int y = node / nx;
+
+        for (int dir = 0; dir < 4; ++dir)
+        {
+            int xx = x + dx[dir];
+            int yy = y + dy[dir];
+
+            if (xx < 0 || xx >= nx || yy < 0 || yy >= ny)
+                continue;
+
+            int next = index(xx, yy);
+
+            if (!freeNode[next])
+                continue;
+
+            // An edge must not intersect any block.
+            if (!SegmentClear(xs[x], ys[y], xs[xx], ys[yy], shapes, nullptr, nullptr))
+                continue;
+
+            long long weight =
+                abs(xs[x] - xs[xx]) +
+                abs(ys[y] - ys[yy]);
+
+            if (previousDirection != 4 &&
+                previousDirection != dir)
+            {
+                weight += TURN_COST;
+            }
+
+            int nextState = next * 5 + dir;
+
+            if (dist[nextState] > cost + weight)
+            {
+                dist[nextState] = cost + weight;
+                previous[nextState] = state;
+
+                pq.push({dist[nextState], nextState});
+            }
+        }
+    }
+
+    // Find the best arrival direction.
+    int endState = -1;
+
+    for (int dir = 0; dir < 5; ++dir)
+    {
+        int candidate = goal * 5 + dir;
+
+        if (dist[candidate] != INF &&
+            (endState == -1 || dist[candidate] < dist[endState]))
+        {
+            endState = candidate;
+        }
+    }
+
+    if (endState == -1)
+        return {};
+
+    // Reconstruct the path.
+    vector<Point> middle;
+
+    for (int state = endState;
+         state != -1;
+         state = previous[state])
+    {
+        int node = state / 5;
+
+        middle.push_back({
+            xs[node % nx],
+            ys[node / nx]
+        });
+    }
+
+    reverse(middle.begin(), middle.end());
+
     vector<Point> path;
     path.push_back(A);
 
-    int offset = 30;
-    int midY = A.y + offset;
-
-    Point p1 = { A.x, midY };
-    Point p2 = { B.x, midY };
-
-    if (SegmentClear(A.x, A.y, p1.x, p1.y, shapes, from, to) &&
-            SegmentClear(p1.x, p1.y, p2.x, p2.y, shapes, from, to) &&
-            SegmentClear(p2.x, p2.y, B.x, B.y, shapes, from, to))
+    for (Point p : middle)
     {
-        path.push_back(p1);
-        path.push_back(p2);
-        path.push_back(B);
-        return path;
-    }
-    int dx = 40;
-    Point p3 = { A.x + dx, A.y };
-    Point p4 = { A.x + dx, B.y };
-
-    if (SegmentClear(A.x, A.y, p3.x, p3.y, shapes, from, to) &&
-            SegmentClear(p3.x, p3.y, p4.x, p4.y, shapes, from, to) &&
-            SegmentClear(p4.x, p4.y, B.x, B.y, shapes, from, to))
-    {
-        path.push_back(p3);
-        path.push_back(p4);
-        path.push_back(B);
-        return path;
+        if (path.back().x != p.x || path.back().y != p.y)
+            path.push_back(p);
     }
 
-    path.push_back({ A.x, B.y });
-    path.push_back(B);
-    return path;
+    if (path.back().x != B.x || path.back().y != B.y)
+        path.push_back(B);
+
+    // Remove unnecessary collinear points.
+    vector<Point> simplified;
+
+    for (Point p : path)
+    {
+        if (!simplified.empty() &&
+            simplified.back().x == p.x &&
+            simplified.back().y == p.y)
+            continue;
+
+        while (simplified.size() >= 2)
+        {
+            Point a = simplified[simplified.size() - 2];
+            Point b = simplified.back();
+
+            if ((a.x == b.x && b.x == p.x) ||
+                (a.y == b.y && b.y == p.y))
+            {
+                simplified.pop_back();
+            }
+            else
+                break;
+        }
+
+        simplified.push_back(p);
+    }
+
+    return simplified;
 }
 
-void DrawManhattanLink(Link& l, const vector<unique_ptr<Shape>>& shapes,bool highlighted)
+void DrawDijkstraLink(Link& l, const vector<unique_ptr<Shape>>& shapes, bool highlighted)
 {
-    setcolor(highlighted ? YELLOW : WHITE);
     Point A = l.from->ExitPoint(l.Port);
     Point B = l.to->EntryPoint();
 
-    auto path = RouteManhattan(A, B, shapes, l.from, l.to);
+    vector<Point> path = RouteDijkstra(A, B, shapes, l.from, l.to, l.Port);
 
-    for (int i = 0; i + 1 < (int)path.size(); i++)
-        line(path[i].x, path[i].y, path[i+1].x, path[i+1].y);
+    // No collision-free route exists.
+    if (path.size() < 2)
+        return;
 
-    Point last = path[path.size() - 2];
-    Point dest = path.back();
+    setcolor(highlighted ? YELLOW : WHITE);
 
-    int dx = dest.x - last.x;
-    int dy = dest.y - last.y;
-
-    int arrow = 6;
-
-    if (dx != 0)
+    for (size_t i = 1; i < path.size(); ++i)
     {
-        line(dest.x, dest.y, dest.x - arrow, dest.y - arrow);
-        line(dest.x, dest.y, dest.x - arrow, dest.y + arrow);
+        line(
+            path[i - 1].x, path[i - 1].y,
+            path[i].x, path[i].y
+        );
     }
-    else
-    {
-        line(dest.x, dest.y, dest.x - arrow, dest.y - arrow);
-        line(dest.x, dest.y, dest.x + arrow, dest.y - arrow);
-    }
+
+    // Arrow always points downward into the target.
+    const int arrow = 6;
+
+    line(B.x, B.y, B.x - arrow, B.y - arrow);
+    line(B.x, B.y, B.x + arrow, B.y - arrow);
+
     setcolor(WHITE);
 }
+
 
 void StartBlockFunction()
 {
@@ -1838,7 +2052,7 @@ void Redraw(int& page,bool MenuToggle,vector<Dreptunghi>& Menu,vector<Dreptunghi
     for(auto &l : Links)
     {
         bool highlight = (l.from == editing);
-        DrawManhattanLink(l,Draggable,highlight);
+        DrawDijkstraLink(l, Draggable, highlight);
     }
 
     if (uiMode == UIMode::EditBlockText && overlayText)
