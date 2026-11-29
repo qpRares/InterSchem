@@ -10,10 +10,8 @@ using namespace std;
 ofstream fout("D:\\InterSchemSaves\\interschem.txt");
 ifstream fin("D:\\InterSchemSaves\\interschem.txt");
 
-const char File_Path[] = "D:\\InterSchemSaves";
-char FileName[300] = "interschem";
-char ConsoleText[300];
-char Custom[300];
+const string File_Path = "D:\\InterSchemSaves";
+string FileName = "interschem";
 
 bool ok = 1;
 bool MenuToggle = false;
@@ -56,6 +54,10 @@ enum class UIMode
 
 UIMode uiMode = UIMode::Normal;
 
+char* winText(const string& s)
+{
+    return const_cast<char*>(s.c_str());
+}
 
 class Shape
 {
@@ -63,7 +65,7 @@ public:
     int x1,y1,x2,y2;
     int id;
     int midx,midy;
-    char text[300];
+    string text;
     bool isbutton = false;
     bool iseditable = false;
     std::function<void()> onclick;
@@ -75,23 +77,22 @@ public:
     Shape()
     {
         x1=y1=x2=y2=midx=midy=0;
-        text[0] = '\0';
     }
-    Shape(int x1,int y1,int x2,int y2,const char* t = "")
+    Shape(int x1,int y1,int x2,int y2,const string& t)
     {
         this->x1 = x1;
         this->x2 = x2;
         this->y1 = y1;
         this->y2 = y2;
-        strcpy(text,t);
+        text = t;
         Normalize();
         midx = (x1+x2)/2;
         midy = (y1+y2)/2;
     }
-    Shape(const char* t)
+    Shape(const string& t)
     {
         x1=x2=y1=y2=midx=midy=0;
-        strcpy(text,t);
+        text = t;
     }
     virtual ~Shape() = default;
     void SetID(int id)
@@ -100,11 +101,11 @@ public:
     }
     void DrawText()
     {
-        if(text[0]=='\0') return;
+        if(text.empty()) return;
 
-        int tw = textwidth(text);
-        int th = textheight(text);
-        outtextxy(midx - tw/2, midy - th/2, text);
+        int tw = textwidth(winText(text));
+        int th = textheight(winText(text));
+        outtextxy(midx - tw/2, midy - th/2, winText(text));
     }
     void MoveBy(int dx, int dy)
     {
@@ -117,9 +118,9 @@ public:
     }
     void FitTextX1()
     {
-        if(text[0]=='\0') return;
-        int tw = textwidth(text);
-        int th = textheight(text);
+        if(text.empty()) return;
+        int tw = textwidth(winText(text));
+        int th = textheight(winText(text));
 
         midy = (y1+y2) / 2;
 
@@ -131,10 +132,10 @@ public:
 
     virtual void FitText()
     {
-        if(text[0]=='\0') return;
+        if(text.empty()) return;
 
-        int tw = textwidth(text);
-        int th = textheight(text);
+        int tw = textwidth(winText(text));
+        int th = textheight(winText(text));
 
         midx = (x1 + x2) / 2;
         midy = (y1 + y2) / 2;
@@ -178,8 +179,8 @@ class Dreptunghi:public Shape
 {
 public:
     Dreptunghi() : Shape() {}
-    Dreptunghi(int x1,int y1,int x2,int y2,const char *t) : Shape(x1,y1,x2,y2,t) {}
-    Dreptunghi(const char *t) : Shape(t) {}
+    Dreptunghi(int x1,int y1,int x2,int y2,const string& t) : Shape(x1,y1,x2,y2,t) {}
+    Dreptunghi(const string& t) : Shape(t) {}
     void Draw(bool highlighted = false) override
     {
         setcolor(highlighted ? YELLOW : WHITE);
@@ -208,8 +209,8 @@ class Romb:public Shape
 {
 public:
     Romb() : Shape() {}
-    Romb(int x1,int y1,int x2,int y2,const char *t) : Shape(x1,y1,x2,y2,t) {}
-    Romb(const char *t) : Shape(t) {}
+    Romb(int x1,int y1,int x2,int y2,const string& t) : Shape(x1,y1,x2,y2,t) {}
+    Romb(const string& t) : Shape(t) {}
     void Draw(bool highlighted = false) override
     {
         setcolor(highlighted ? YELLOW : WHITE);
@@ -228,10 +229,10 @@ public:
     }
     void FitText() override
     {
-        if (text[0] == '\0') return;
+        if (text.empty()) return;
 
-        int tw = textwidth(text);
-        int th = textheight(text);
+        int tw = textwidth(winText(text));
+        int th = textheight(winText(text));
 
         midx = (x1 + x2) / 2;
         midy = (y1 + y2) / 2;
@@ -275,14 +276,14 @@ class Trapezoid:public Shape
 {
 public:
     Trapezoid() : Shape() {}
-    Trapezoid(int x1,int y1,int x2,int y2,const char *t) : Shape(x1,y1,x2,y2,t) {}
-    Trapezoid(const char *t) : Shape(t) {}
+    Trapezoid(int x1,int y1,int x2,int y2,const string& t) : Shape(x1,y1,x2,y2,t) {}
+    Trapezoid(const string& t) : Shape(t) {}
     void FitText() override
     {
-        if (text[0] == '\0') return;
+        if (text.empty()) return;
 
-        int tw = textwidth(text);
-        int th = textheight(text);
+        int tw = textwidth(winText(text));
+        int th = textheight(winText(text));
 
         int dx = max(10, tw / 6);
 
@@ -321,14 +322,14 @@ class InverseTrapezoid:public Shape
 {
 public:
     InverseTrapezoid() : Shape() {}
-    InverseTrapezoid(int x1,int y1,int x2,int y2,const char *t) : Shape(x1,y1,x2,y2,t) {}
-    InverseTrapezoid(const char *t) : Shape(t) {}
+    InverseTrapezoid(int x1,int y1,int x2,int y2,const string& t) : Shape(x1,y1,x2,y2,t) {}
+    InverseTrapezoid(const string& t) : Shape(t) {}
     void FitText() override
     {
-        if (text[0] == '\0') return;
+        if (text.empty()) return;
 
-        int tw = textwidth(text);
-        int th = textheight(text);
+        int tw = textwidth(winText(text));
+        int th = textheight(winText(text));
 
         int dx = max(10, tw / 6);
 
@@ -367,8 +368,8 @@ class CalcBlock: public Shape
 {
 public:
     CalcBlock() : Shape() {}
-    CalcBlock(int x1,int y1,int x2,int y2,const char *t) : Shape(x1,y1,x2,y2,t) {}
-    CalcBlock(const char *t) : Shape(t) {}
+    CalcBlock(int x1,int y1,int x2,int y2,const string& t) : Shape(x1,y1,x2,y2,t) {}
+    CalcBlock(const string& t) : Shape(t) {}
     void Draw(bool highlighted = false) override
     {
         setcolor(highlighted ? YELLOW : WHITE);
@@ -395,8 +396,8 @@ class StartBlock : public Shape
 {
 public:
     StartBlock() : Shape() {}
-    StartBlock(int x1,int y1,int x2,int y2,const char *t) : Shape(x1,y1,x2,y2,t) {}
-    StartBlock(const char *t) : Shape(t) {}
+    StartBlock(int x1,int y1,int x2,int y2,const string& t) : Shape(x1,y1,x2,y2,t) {}
+    StartBlock(const string& t) : Shape(t) {}
     void Draw(bool highlighted = false) override
     {
         setcolor(highlighted ? YELLOW : WHITE);
@@ -425,8 +426,8 @@ class StopBlock : public Shape
 {
 public:
     StopBlock() : Shape() {}
-    StopBlock(int x1,int y1,int x2,int y2,const char *t) : Shape(x1,y1,x2,y2,t) {}
-    StopBlock(const char *t) : Shape(t) {}
+    StopBlock(int x1,int y1,int x2,int y2,const string& t) : Shape(x1,y1,x2,y2,t) {}
+    StopBlock(const string& t) : Shape(t) {}
     void Draw(bool highlighted = false) override
     {
         setcolor(highlighted ? YELLOW : WHITE);
@@ -643,25 +644,22 @@ void CalcBlockFunction()
 }
 void File()
 {
-    char NewFile[1000];
-    strcpy(NewFile,File_Path);
-    strcat(NewFile,"\\");
-    strcat(NewFile,FileName);
-    strcat(NewFile,".txt");
+    string NewFile = File_Path + "\\" + FileName + ".txt";
+
     fout.close();
     fin.close();
-    fout.open(NewFile, ios::app);
+
+    fout.open(NewFile.c_str(), ios::app);
+    fin.clear();
     fin.open(NewFile);
 }
 void Save()
 {
-    char NewFile[1000];
-    strcpy(NewFile,File_Path);
-    strcat(NewFile,"\\");
-    strcat(NewFile,FileName);
-    strcat(NewFile,".txt");
+    string NewFile = File_Path + "\\" + FileName + ".txt";
+
     fout.close();
-    fout.open(NewFile);
+    fout.open(NewFile.c_str(), ios::trunc);
+
     for (const auto& ptr : Draggable)
     {
         Shape* s = ptr.get();
@@ -670,80 +668,59 @@ void Save()
     fout<<"---\n";
     for(auto &l : Links) fout<<l;
     fout.close();
+    fin.close();
+    fin.clear();
+    fin.open(NewFile.c_str());
 }
 
-int ToNumber(char *s)
+void Create(const string& s)
 {
-    int nr = 0;
-    for(int i=0; i<strlen(s); i++)
-        nr = nr * 10 + s[i] - '0';
-    return nr;
-}
-void Create(char *s)
-{
-    char *p = strtok(s," ");
-    int id,x1,y1,x2,y2;
-    char text[300];
-    char type[100];
-    int k = 0;
-    while(p)
-    {
-        if(k==0)
-            strcpy(type,p), k=1;
-        else if(k==1)
-            id = ToNumber(p), k = 2;
-        else if(k==2)
-            x1 = ToNumber(p), k = 3;
-        else if(k==3)
-            y1 = ToNumber(p), k = 4;
-        else if(k==4)
-            x2 = ToNumber(p), k = 5;
-        else if(k==5)
-            y2 = ToNumber(p), k = 6;
-        else if(k==6)
-            strcpy(text,p), k = 7;
-        else if(k>=7)
-            strcat(text," "), strcat(text, p);
+    istringstream in(s);
 
-        p=strtok(NULL," ");
-    }
+    string type, text;
+    int id, x1, y1, x2, y2;
 
-    if(!strcmp(type,"StartBlock"))
+    if (!(in >> type >> id >> x1 >> y1 >> x2 >> y2))
+        return;
+
+    getline(in >> ws, text);
+
+    if(type == "StartBlock")
     {
         auto A = make_unique<StartBlock>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
         Draggable.push_back(std::move(A));
     }
-    else if(!strcmp(type,"Trapezoid"))
+    else if(type == "Trapezoid")
     {
         auto A = make_unique<Trapezoid>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
         Draggable.push_back(std::move(A));
     }
-    else if(!strcmp(type,"InverseTrapezoid"))
+    else if(type == "InverseTrapezoid")
     {
         auto A = make_unique<InverseTrapezoid>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
         Draggable.push_back(std::move(A));
     }
-    else if(!strcmp(type,"Romb"))
+    else if(type == "Romb")
     {
         auto A = make_unique<Romb>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
         Draggable.push_back(std::move(A));
     }
-    else if(!strcmp(type,"CalcBlock"))
+    else if(type == "CalcBlock")
     {
         auto A = make_unique<CalcBlock>(x1,y1,x2,y2,text);
         A->iseditable = true;
         A->SetID(id);
         Draggable.push_back(std::move(A));
     }
-    else if(!strcmp(type,"StopBlock"))
+    else if(type == "StopBlock")
     {
         auto A = make_unique<StopBlock>(x1,y1,x2,y2,text);
         A->iseditable = true;
@@ -754,17 +731,16 @@ void Create(char *s)
         currentID = id + 1;
 }
 
-void CreateLink(char *s)
+void CreateLink(const string& s)
 {
-    char fromType[50], toType[50];
+    istringstream in(s);
+
+    string fromType, toType;
     int fromId, toId, port;
+    char separator;
 
-    int cnt = sscanf(s,"%s %d | %s %d %d",fromType, &fromId,toType, &toId,&port);
-
-    if (cnt != 5)
-    {
+    if (!(in >> fromType >> fromId >> separator >> toType >> toId >> port) || separator != '|')
         return;
-    }
 
     Shape *From = nullptr;
     Shape *To = nullptr;
@@ -799,29 +775,28 @@ void Load()
     inputTargetVar.clear();
 
     Draggable.clear();
+    fin.clear();
+    fin.seekg(0, ios::beg);
     string s;
     while(getline(fin,s))
     {
         if(s.empty()) continue;
         cout<<s<<'\n';
-        if(s[0]=='-')
+        if(s == "---")
             break;
-        Create(&s[0]);
+        Create(s);
     }
     while(getline(fin,s))
     {
         if(s.empty()) continue;
         cout<<s<<'\n';
-        CreateLink(&s[0]);
+        CreateLink(s);
     }
 
-    char NewFile[1000];
-    strcpy(NewFile,File_Path);
-    strcat(NewFile,"\\");
-    strcat(NewFile,FileName);
-    strcat(NewFile,".txt");
+    string NewFile = File_Path + "\\" + FileName + ".txt";
     fin.close();
-    fin.open(NewFile);
+    fin.clear();
+    fin.open(NewFile.c_str());
 }
 void Toggle()
 {
@@ -833,230 +808,113 @@ void FileFunction()
     while (kbhit())
         getch();
 }
-void ParseRead(char *s, char *out)
+
+string trim(const string& s)
 {
-    out[0]='\0';
-    bool space = false;
-    int i = 0, j = 0;
-    while (s[i])
+    size_t first = s.find_first_not_of(" \t\r\n");
+
+    if (first == string::npos)
+        return "";
+
+    size_t last = s.find_last_not_of(" \t\r\n");
+
+    return s.substr(first, last - first + 1);
+}
+
+string normalizeSpaces(const string& s)
+{
+    istringstream in(s);
+    string word, result;
+
+    while (in >> word)
     {
-        if (s[i] == ',')
-        {
-            if (j > 0 && s[j-1] == ' ')
-                j--;
+        if (!result.empty())
+            result += " ";
 
-            s[j++] = ',';
-            s[j++] = ' ';
+        result += word;
+    }
 
-            i++;
-            while (s[i] == ' ')
-                i++;
+    return result;
+}
 
-            space = true;
+string ParseRead(const string& s)
+{
+    string cleaned = s;
+
+    replace(cleaned.begin(), cleaned.end(), ';', ',');
+
+    istringstream in(cleaned);
+    string token, result;
+
+    while (getline(in, token, ','))
+    {
+        token = normalizeSpaces(token);
+
+        if (token.empty())
             continue;
-        }
-        if (s[i] == ' ')
+
+        if (!result.empty())
+            result += ", ";
+
+        result += token;
+    }
+
+    return result;
+}
+
+string ParseWrite(const string& s)
+{
+    if (!s.empty() && s.front() == '"')
+        return s;
+
+    return ParseRead(s);
+}
+
+string ParseCalcBlock(const string& s)
+{
+    string result;
+
+    for (char c : s)
+    {
+        if (c == '=')
+            result += " = ";
+        else
+            result += c;
+    }
+
+    return normalizeSpaces(result);
+}
+
+string ParseDecisionBlock(const string& s)
+{
+    string result;
+
+    for (size_t i = 0; i < s.size(); i++)
+    {
+        char c = s[i];
+
+        if ((c == '=' || c == '!' || c == '<' || c == '>') && i + 1 < s.size() && s[i + 1] == '=')
         {
-            if (!space)
-                s[j++] = ' ';
-            space = true;
+            result += " ";
+            result += c;
+            result += "= ";
+            i++;
+        }
+        else if (c == '<' || c == '>')
+        {
+            result += " ";
+            result += c;
+            result += " ";
         }
         else
         {
-            s[j++] = s[i];
-            space = false;
+            result += c;
         }
-
-        i++;
     }
-    if (j > 0 && s[j-1] == ' ')
-        j--;
 
-    s[j] = '\0';
-    char *p = strtok(s,",;");
-    while(p)
-    {
-        if(*p)
-        {
-            strcat(out,p);
-            strcat(out,", ");
-        }
-        p=strtok(NULL,",;");
-    }
-    out[strlen(out)-2]='\0';
+    return normalizeSpaces(result);
 }
-void ParseWrite(char *s, char *out)
-{
-    if(s[0]=='"')
-    {
-        out[0]='\0';
-        strcat(out,"\\");
-        strcpy(out,s);
-        out[strlen(out)-1]='\0';
-        strcat(out,"\"");
-        return;
-    }
-    out[0]='\0';
-    bool space = false;
-    int i = 0, j = 0;
-    while (s[i])
-    {
-        if (s[i] == ',')
-        {
-            if (j > 0 && s[j-1] == ' ')
-                j--;
 
-            s[j++] = ',';
-            s[j++] = ' ';
-
-            i++;
-            while (s[i] == ' ')
-                i++;
-
-            space = true;
-            continue;
-        }
-        if (s[i] == ' ')
-        {
-            if (!space)
-                s[j++] = ' ';
-            space = true;
-        }
-        else
-        {
-            s[j++] = s[i];
-            space = false;
-        }
-
-        i++;
-    }
-    if (j > 0 && s[j-1] == ' ')
-        j--;
-
-    s[j] = '\0';
-    char *p = strtok(s,",;");
-    while(p)
-    {
-        if(*p)
-        {
-            strcat(out,p);
-            strcat(out,", ");
-        }
-        p=strtok(NULL,",;");
-    }
-    out[strlen(out)-2]='\0';
-}
-void ParseCalcBlock(char *s, char *out)
-{
-    int i = 0, j = 0;
-    bool space = false;
-
-    while (s[i])
-    {
-        if (s[i] == '=')
-        {
-            if (j > 0 && out[j-1] == ' ')
-                j--;
-
-            out[j++] = ' ';
-            out[j++] = '=';
-            out[j++] = ' ';
-
-            space = true;
-
-            i++;
-            while (s[i] == ' ')
-                i++;
-            continue;
-        }
-
-        if (s[i] == ' ')
-        {
-            if (!space)
-                out[j++] = ' ';
-            space = true;
-        }
-        else
-        {
-            out[j++] = s[i];
-            space = false;
-        }
-
-        i++;
-    }
-
-    if (j > 0 && out[j-1] == ' ')
-        j--;
-
-    out[j] = '\0';
-}
-void ParseDecisionBlock(char *s, char *out)
-{
-    int i = 0, j = 0;
-    bool space = false;
-
-    while (s[i])
-    {
-        if ((s[i] == '=' && s[i+1] == '=') ||
-                (s[i] == '!' && s[i+1] == '=') ||
-                (s[i] == '<' && s[i+1] == '=') ||
-                (s[i] == '>' && s[i+1] == '='))
-        {
-            if (j > 0 && out[j-1] == ' ')
-                j--;
-
-            out[j++] = ' ';
-            out[j++] = s[i];
-            out[j++] = s[i+1];
-            out[j++] = ' ';
-
-            space = true;
-            i += 2;
-
-            while (s[i] == ' ')
-                i++;
-
-            continue;
-        }
-
-        if (s[i] == '<' || s[i] == '>')
-        {
-            if (j > 0 && out[j-1] == ' ')
-                j--;
-
-            out[j++] = ' ';
-            out[j++] = s[i];
-            out[j++] = ' ';
-
-            space = true;
-            i++;
-
-            while (s[i] == ' ')
-                i++;
-
-            continue;
-        }
-
-        if (s[i] == ' ')
-        {
-            if (!space)
-                out[j++] = ' ';
-            space = true;
-        }
-        else
-        {
-            out[j++] = s[i];
-            space = false;
-        }
-
-        i++;
-    }
-
-    if (j > 0 && out[j-1] == ' ')
-        j--;
-
-    out[j] = '\0';
-}
 bool Validate()
 {
     int StopNr=0,StartNr=0;
@@ -1064,7 +922,7 @@ bool Validate()
     for(auto it = Draggable.begin(); it!=Draggable.end(); it++)
     {
         //Blocurile trebuie sa aiba text
-        if(strlen((*it)->text)==0)
+        if((*it)->text.empty())
             return 0;
 
         Vis[it->get()] = 0;
@@ -1213,19 +1071,19 @@ void consoleSetPrompt(const string& p)
     consolePrompt = p;
 }
 
-vector<string> splitVars(const char* txt)
+vector<string> splitVars(const string& txt)
 {
     vector<string> vars;
-    char buf[300];
-    strncpy(buf, txt ? txt : "", sizeof(buf));
-    buf[sizeof(buf)-1] = '\0';
 
-    char* p = strtok(buf, " ,");
-    while (p)
-    {
-        if (*p) vars.push_back(p);
-        p = strtok(NULL, " ,");
-    }
+    string cleaned = txt;
+    replace(cleaned.begin(), cleaned.end(), ',', ' ');
+
+    istringstream in(cleaned);
+    string var;
+
+    while (in >> var)
+        vars.push_back(var);
+
     return vars;
 }
 
@@ -1275,77 +1133,90 @@ void runUntilPause()
         }
         else if (strcmp(execNode->Type(), "InverseTrapezoid") == 0)
         {
-            char s[300];
-            strncpy(s, execNode->text, sizeof(s));
-            s[sizeof(s)-1] = '\0';
+            const string& s = execNode->text;
 
-            if (s[0] == '"')
+            if (!s.empty() && s.front() == '"')
             {
-                size_t n = strlen(s);
-                if (n >= 2 && s[n-1] == '"')
-                {
-                    s[n-1] = '\0';
-                    consoleAddLine(string(s + 1));
-                }
+                if (s.size() >= 2 && s.back() == '"')
+                    consoleAddLine(s.substr(1, s.size() - 2));
                 else
-                {
-                    consoleAddLine(string(s));
-                }
+                    consoleAddLine(s);
             }
             else
             {
                 auto vars = splitVars(s);
-                for (auto& v : vars)
+
+                for (const auto& v : vars)
                     consoleAddLine(v + " = " + std::to_string(Var[v]));
             }
         }
 
         else if (strcmp(execNode->Type(), "CalcBlock") == 0)
         {
-            char s[300];
-            strcpy(s, execNode->text);
+            const string& s = execNode->text;
 
-            char* eq = strchr(s, '=');
+            size_t pos = s.find('=');
 
-            *eq = '\0';
-            char* left = s;
-            char* right = eq + 1;
+            if (pos == string::npos)
+            {
+                isRunning = false;
+                consoleAddLine("Error: assignment operator missing.");
+                consoleSetPrompt("Execution stopped. Press Enter to exit.");
+                return;
+            }
 
-            while (*left == ' ') left++;
-            while (*right == ' ') right++;
+            string VarName = trim(s.substr(0, pos));
+            string Expression = trim(s.substr(pos + 1));
 
-            for (int i = (int)strlen(left) - 1; i >= 0 && left[i] == ' '; --i)
-                left[i] = '\0';
-
-            string VarName(left);
-            string Expression(right);
+            if (VarName.empty() || Expression.empty())
+            {
+                isRunning = false;
+                consoleAddLine("Error: invalid assignment.");
+                consoleSetPrompt("Execution stopped. Press Enter to exit.");
+                return;
+            }
 
             Var[VarName] = evalExpression(Expression, Var);
         }
 
         else if (strcmp(execNode->Type(), "Romb") == 0)
         {
-            char s[300];
-            strcpy(s, execNode->text);
+            const string& s = execNode->text;
 
-            char* op = nullptr;
-            const char* ops[] = {"==", "!=", "<=", ">=", "<", ">"};
+            const vector<string> ops = {"==", "!=", "<=", ">=", "<", ">"};
 
-            for (auto o : ops)
+            size_t pos = string::npos;
+            string oper;
+
+            for (const auto& op : ops)
             {
-                op = strstr(s, o);
-                if (op) break;
+                pos = s.find(op);
+
+                if (pos != string::npos)
+                {
+                    oper = op;
+                    break;
+                }
             }
 
-            string oper;
-            if (op[0] && op[1] && (op[1] == '=')) oper = string(op, 2);
-            else oper = string(op, 1);
+            if (oper.empty())
+            {
+                isRunning = false;
+                consoleAddLine("Error: comparison operator missing.");
+                consoleSetPrompt("Execution stopped. Press Enter to exit.");
+                return;
+            }
 
-            *op = '\0';
-            char* right = op + oper.size();
+            string leftExpr = trim(s.substr(0, pos));
+            string rightExpr = trim(s.substr(pos + oper.size()));
 
-            string leftExpr = string(s);
-            string rightExpr = string(right ? right : "");
+            if (leftExpr.empty() || rightExpr.empty())
+            {
+                isRunning = false;
+                consoleAddLine("Error: invalid comparison.");
+                consoleSetPrompt("Execution stopped. Press Enter to exit.");
+                return;
+            }
 
             int L = evalExpression(leftExpr, Var);
             int R = evalExpression(rightExpr, Var);
@@ -1576,16 +1447,7 @@ static Shape* buildSequence(Shape* node,unordered_set<Shape*>& stopSet,int& inde
         inPath.insert(node);
         if (strcmp(node->Type(), "Trapezoid") == 0)
         {
-            char s[300];
-            strcpy(s, node->text);
-
-            vector<string> vars;
-            char* p = strtok(s, " ,");
-            while (p)
-            {
-                vars.push_back(p);
-                p = strtok(NULL, " ,");
-            }
+            vector<string> vars = splitVars(node->text);
 
             if (!vars.empty())
             {
@@ -1613,21 +1475,16 @@ static Shape* buildSequence(Shape* node,unordered_set<Shape*>& stopSet,int& inde
 
         if (strcmp(node->Type(), "InverseTrapezoid") == 0)
         {
-            char s[300];
-            strcpy(s, node->text);
-
-            if (s[0] == '"')
+            if (!node->text.empty() && node->text.front() == '"')
             {
-                emit(indent, "cout << " + string(s) + ";");
+                emit(indent, "cout << " + node->text + ";");
             }
             else
             {
-                char* p = strtok(s, " ,");
-                while (p)
-                {
-                    emit(indent, "cout << " + string(p) + ";");
-                    p = strtok(NULL, " ,");
-                }
+                auto vars = splitVars(node->text);
+
+                for (const auto& v : vars)
+                    emit(indent, "cout << " + v + ";");
             }
 
             Shape* nxt = nextBuildNode(node, 0);
@@ -1807,14 +1664,9 @@ void BuildBlockFunction()
     indent--;
     emit(indent, "}");
 
-    char NewFile[1000];
-    strcpy(NewFile, File_Path);
-    strcat(NewFile, "\\");
-    strcat(NewFile, "Code\\");
-    strcat(NewFile, FileName);
-    strcat(NewFile, ".txt");
+    string NewFile = File_Path + "\\Code\\" + FileName + ".txt";
+    ofstream f(NewFile.c_str());
 
-    ofstream f(NewFile);
     for (auto& line : generatedCode)
         f << line << '\n';
     f.close();
@@ -1833,7 +1685,7 @@ vector<string> wrapLine(const string& line, int maxWidth)
     for (char c : line)
     {
         current += c;
-        if (textwidth((char*)current.c_str()) > maxWidth)
+        if (textwidth(winText(current)) > maxWidth)
         {
             current.pop_back();
             out.push_back(current);
@@ -1847,7 +1699,7 @@ vector<string> wrapLine(const string& line, int maxWidth)
     return out;
 }
 
-void Redraw(int& page,bool MenuToggle,vector<Dreptunghi>& Menu,vector<Dreptunghi>& Buttons, const vector<unique_ptr<Shape>>& Draggable,vector<Link>& Links,bool editingText,char* overlayText)
+void Redraw(int& page,bool MenuToggle,vector<Dreptunghi>& Menu,vector<Dreptunghi>& Buttons, const vector<unique_ptr<Shape>>& Draggable,vector<Link>& Links,bool editingText,const string* overlayText)
 {
     setactivepage(page);
     cleardevice();
@@ -1879,7 +1731,7 @@ void Redraw(int& page,bool MenuToggle,vector<Dreptunghi>& Menu,vector<Dreptunghi
         outtextxy(x, y, (char*)"Edit Text:");
         y += lineH + 4;
 
-        auto w = wrapLine(string(overlayText), maxW);
+        auto w = wrapLine(*overlayText, maxW);
         for (auto& ln : w)
         {
             outtextxy(x, y, (char*)ln.c_str());
@@ -1897,7 +1749,7 @@ void Redraw(int& page,bool MenuToggle,vector<Dreptunghi>& Menu,vector<Dreptunghi
         outtextxy(x, y, (char*)"Enter File Name:");
         y += lineH + 4;
 
-        auto w = wrapLine(string(overlayText), maxW);
+        auto w = wrapLine(*overlayText, maxW);
         for (auto& ln : w)
         {
             outtextxy(x, y, (char*)ln.c_str());
@@ -1939,7 +1791,7 @@ void Redraw(int& page,bool MenuToggle,vector<Dreptunghi>& Menu,vector<Dreptunghi
 
         int py = height - bottomReserved;
         outtextxy(splitX + 10, py, const_cast<char*>(consolePrompt.c_str()));
-        outtextxy(splitX + 10, py + lineH, overlayText ? overlayText : (char*)"");
+        outtextxy(splitX + 10,py + lineH, overlayText ? winText(*overlayText) : (char*)"");
     }
 
     int codeX = splitX + 10;
@@ -2043,8 +1895,7 @@ int main()
 
     for(int i=0; i<Buttons.size(); i++)
         Buttons[i].Draw();
-    char text[300] = "";
-    int len = 0;
+    string text;
     Redraw(page, MenuToggle, Menu, Buttons, Draggable, Links, false, nullptr);
     while (true)
     {
@@ -2139,7 +1990,7 @@ int main()
         eWasDown = eDown;
         if (uiMode != UIMode::Normal)
         {
-            Redraw(page, MenuToggle, Menu, Buttons, Draggable, Links, true, text);
+            Redraw(page, MenuToggle, Menu, Buttons, Draggable, Links, true, &text);
 
             if (kbhit())
             {
@@ -2156,21 +2007,20 @@ int main()
                 {
                     if (uiMode == UIMode::EditBlockText && editing)
                     {
-                        char NewText[300], ToParse[300];
-                        strcpy(ToParse, text);
+                        string NewText;
 
                         if (strcmp(editing->Type(), "Trapezoid") == 0)
-                            ParseRead(ToParse, NewText);
+                            NewText = ParseRead(text);
                         else if (strcmp(editing->Type(), "InverseTrapezoid") == 0)
-                            ParseWrite(ToParse, NewText);
+                            NewText = ParseWrite(text);
                         else if (strcmp(editing->Type(), "CalcBlock") == 0)
-                            ParseCalcBlock(ToParse, NewText);
+                            NewText = ParseCalcBlock(text);
                         else if (strcmp(editing->Type(), "Romb") == 0)
-                            ParseDecisionBlock(ToParse, NewText);
+                            NewText = ParseDecisionBlock(text);
                         else
-                            strcpy(NewText, ToParse);
+                            NewText = text;
 
-                        strcpy(editing->text, NewText);
+                        editing->text = NewText;
                         editing->FitText();
 
                         uiMode = UIMode::Normal;
@@ -2178,7 +2028,7 @@ int main()
                     }
                     else if (uiMode == UIMode::EditFileName)
                     {
-                        strcpy(FileName, text);
+                        FileName = text;
                         File();
 
                         uiMode = UIMode::Normal;
@@ -2187,7 +2037,7 @@ int main()
                     {
                         if (waitingInput)
                         {
-                            int val = atoi(text);
+                            int val = atoi(text.c_str());
                             Var[inputTargetVar] = val;
 
                             consoleAddLine(inputTargetVar + " = " + std::to_string(val));
@@ -2196,8 +2046,7 @@ int main()
                             inputTargetVar.clear();
                             inputIndex++;
 
-                            len = 0;
-                            text[0] = '\0';
+                            text.clear();
 
                             runUntilPause();
                         }
@@ -2207,20 +2056,18 @@ int main()
                         }
                     }
 
-                    len = 0;
-                    text[0] = '\0';
+                    text.clear();
 
                     bool overlay = (uiMode != UIMode::Normal);
-                    Redraw(page, MenuToggle, Menu, Buttons, Draggable, Links, overlay, overlay ? text : nullptr);
+                    Redraw(page, MenuToggle, Menu, Buttons, Draggable, Links, overlay, overlay ? &text : nullptr);
                 }
-                else if (ch == 8 && len > 0)
+                else if (ch == 8 && !text.empty())
                 {
-                    text[--len] = '\0';
+                    text.pop_back();
                 }
-                else if (len < 299 && ch >= 32)
+                else if (ch >= 32 && text.size() < 4096)
                 {
-                    text[len++] = ch;
-                    text[len] = '\0';
+                    text.push_back(ch);
                 }
             }
 
@@ -2364,8 +2211,7 @@ int main()
                 while (kbhit())
                     getch();
 
-                strcpy(text, editing->text);
-                len = strlen(text);
+                text = editing->text;
             }
         }
     }
