@@ -394,12 +394,29 @@ void BuildBlockFunction()
     indent--;
     emit(indent, "}");
 
-    string NewFile = File_Path + "\\Code\\" + FileName + ".txt";
+    string NewFile = File_Path + "\\" + FileName + ".cpp";
     ofstream f(NewFile.c_str());
 
-    for (auto& line : generatedCode)
+    if (!f.is_open())
+    {
+        consoleAddLine("Build error: cannot open output file.");
+        consoleSetPrompt("Build failed. Press Enter to exit.");
+        uiMode = UIMode::Console;
+        return;
+    }
+
+    for (const auto& line : generatedCode)
         f << line << '\n';
+
     f.close();
+
+    if (!f)
+    {
+        consoleAddLine("Build error: failed to write output file.");
+        consoleSetPrompt("Build failed. Press Enter to exit.");
+        uiMode = UIMode::Console;
+        return;
+    }
 
     consoleAddLine("Build OK: code generated.");
     consoleSetPrompt("Press Enter to exit.");

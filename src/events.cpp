@@ -21,7 +21,7 @@ static void UpdateHovered(int mx, int my)
 {
     hovered = nullptr;
 
-    for (int i = Draggable.size() - 1; i >= 0; --i)
+    for (int i = static_cast<int>(Draggable.size()) - 1; i >= 0; --i)
     {
         if (Draggable[i]->Inside(mx, my))
         {
@@ -76,7 +76,7 @@ static void HandleDelete()
 {
     bool eDown = (GetAsyncKeyState('E') & 0x8000);
 
-    if (hovered && eDown && !eWasDown && uiMode != UIMode::EditBlockText)
+    if (hovered && eDown && !eWasDown && uiMode == UIMode::Normal)
     {
         Shape* victim = hovered;
 
@@ -132,7 +132,7 @@ bool ProcessTextInput(string& text)
 
     if (kbhit())
     {
-        char ch = getch();
+        int ch = getch();
 
         if (ch == 0 || ch == 224)
         {

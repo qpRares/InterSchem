@@ -25,6 +25,10 @@ int main()
     Redraw(page, MenuToggle, Menu, Buttons, Draggable, Links, false, nullptr);
      while (true)
     {
+        if (uiMode == UIMode::Normal && (GetAsyncKeyState(VK_ESCAPE) & 0x8000))
+        {
+            break;
+        }
         ProcessGlobalInput(mousex(), mousey());
 
         if (ProcessTextInput(text))
@@ -32,7 +36,6 @@ int main()
 
         ProcessMouseInput(text);
     }
-    getch();
     closegraph();
     return 0;
 }

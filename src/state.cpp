@@ -1,7 +1,7 @@
 #include "state.h"
 
 // Files
-std::ofstream fout("D:\\InterSchemSaves\\interschem.txt");
+std::ofstream fout;
 std::ifstream fin("D:\\InterSchemSaves\\interschem.txt");
 
 const std::string File_Path = "D:\\InterSchemSaves";

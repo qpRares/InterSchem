@@ -7,6 +7,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <stdexcept>
+#include <queue>
+#include <unordered_set>
 
 using namespace std;
 
@@ -74,7 +77,36 @@ bool Validate()
             return false;
     }
 
-    return 1;
+    Shape* start = findStartNode();
+
+    if (!start)
+        return false;
+
+    unordered_set<Shape*> visited;
+    queue<Shape*> q;
+
+    visited.insert(start);
+    q.push(start);
+
+    while (!q.empty())
+    {
+        Shape* current = q.front();
+        q.pop();
+
+        for (const auto& link : Links)
+        {
+            if (link.from != current || !link.to)
+                continue;
+
+            if (visited.insert(link.to).second)
+                q.push(link.to);
+        }
+    }
+
+    if (visited.size() != Draggable.size())
+        return false;
+
+    return true;
 }
 
 void consoleAddLine(const string& msg)
@@ -159,7 +191,12 @@ void runUntilPause()
 
                     for (const auto& v : vars)
                     {
-                        consoleAddLine(v + " = " + std::to_string(Var[v]));
+                        auto it = Var.find(v);
+
+                        if (it == Var.end())
+                            throw runtime_error("Undefined variable: " + v);
+
+                        consoleAddLine(v + " = " + to_string(it->second));
                     }
                 }
             }
